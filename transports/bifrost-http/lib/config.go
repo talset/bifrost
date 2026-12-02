@@ -1336,6 +1336,9 @@ func LoadConfig(ctx context.Context, configDirPath string) (*Config, error) {
 	if err := ApplyMCPOAuthPrivateAllowlist(config.ClientConfig.MCPOAuthPrivateAllowlist); err != nil {
 		return nil, fmt.Errorf("mcp_oauth_private_allowlist: %w", err)
 	}
+	if err := logstore.ApplyObjectStorageTags(config.ClientConfig.ObjectStorageTags, logger); err != nil {
+		return nil, fmt.Errorf("object_storage_tags: %w", err)
+	}
 	if oc := config.ClientConfig.OAuth2ServerConfig; oc != nil && slices.Contains(oc.AllowedRedirectURIs, configstoreTables.AllowAnyRedirectURI) {
 		logger.Warn(`oauth2_server_config.allowed_redirect_uris contains "*": any MCP OAuth client may register any https callback, so only the consent page stands between a user and a phishing client`)
 	}

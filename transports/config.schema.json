@@ -159,6 +159,109 @@
           "description": "When content logging is disabled, offload the full content to object storage as hidden instead of dropping it. Hidden content is never served back through the API/UI \u2014 the database row stays metadata-only and is only readable with direct access to the storage bucket. Requires object storage to be configured on the logs store.",
           "default": false
         },
+        "object_storage_tags": {
+          "type": "object",
+          "description": "Tags written on log objects in object storage, per log table. A table left out keeps its default tags; an empty list writes no tags. At most 10 tags per table. Each tag sets exactly one of field or value.",
+          "properties": {
+            "logs": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "Tag key. Letters, digits, spaces and + - = . _ : / @; must not start with aws:."
+                  },
+                  "field": {
+                    "type": "string",
+                    "description": "Log field the tag value is read from, for example provider, model, virtual_key_name or team_name."
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "Static tag value, or \"env.MY_VAR\" to read it from each node's environment."
+                  }
+                },
+                "required": ["key"],
+                "additionalProperties": false
+              }
+            },
+            "mcp_logs": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "Tag key. Letters, digits, spaces and + - = . _ : / @; must not start with aws:."
+                  },
+                  "field": {
+                    "type": "string",
+                    "description": "Log field the tag value is read from, for example provider, model, virtual_key_name or team_name."
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "Static tag value, or \"env.MY_VAR\" to read it from each node's environment."
+                  }
+                },
+                "required": ["key"],
+                "additionalProperties": false
+              }
+            },
+            "agent_logs": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "Tag key. Letters, digits, spaces and + - = . _ : / @; must not start with aws:."
+                  },
+                  "field": {
+                    "type": "string",
+                    "description": "Log field the tag value is read from, for example provider, model, virtual_key_name or team_name."
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "Static tag value, or \"env.MY_VAR\" to read it from each node's environment."
+                  }
+                },
+                "required": ["key"],
+                "additionalProperties": false
+              }
+            },
+            "relay_logs": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "Tag key. Letters, digits, spaces and + - = . _ : / @; must not start with aws:."
+                  },
+                  "field": {
+                    "type": "string",
+                    "description": "Log field the tag value is read from, for example provider, model, virtual_key_name or team_name."
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "Static tag value, or \"env.MY_VAR\" to read it from each node's environment."
+                  }
+                },
+                "required": ["key"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
         "allow_per_request_content_storage_override": {
           "type": "boolean",
           "description": "Allow individual requests to override content storage via the x-bf-disable-content-logging header or context key, and to opt in to raw-byte persistence in logs via x-bf-store-raw-request-response. When false (default), the global disable_content_logging setting is authoritative and per-request storage overrides are ignored. Does not control sending raw bytes back to callers \u2014 see allow_per_request_raw_override.",
