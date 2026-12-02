@@ -1881,7 +1881,7 @@ func (s *RDBLogStore) listSelectColumns() string {
 		"cached_read_tokens",
 		// content_hidden also gates Warp: its backfill and log search skip a
 		// hidden row before fetching it in full.
-		"has_object", "content_hidden",
+		"has_object", "content_hidden", "object_store_id",
 		"service_tier", "speed", "inference_geo",
 		// created_at is not omitempty, so a missing column would serialize as
 		// the zero time instead of being left out.
@@ -2002,7 +2002,7 @@ var billingScalarColumns = []string{
 	// calculateBatchAggregateCost has nothing to reprice a mixed-model batch from.
 	"batch_debug",
 	// Whether the payload was offloaded, and whether it can ever be fetched back.
-	"has_object", "content_hidden",
+	"has_object", "content_hidden", "object_store_id",
 	// Served tier: scales every token rate.
 	"service_tier", "speed", "inference_geo",
 }
