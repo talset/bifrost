@@ -304,6 +304,10 @@ func NewLogStore(ctx context.Context, config *Config, logger schemas.Logger) (Lo
 		return nil, fmt.Errorf("logstore: config is nil")
 	}
 
+	if err := config.ValidateObjectStoragePeers(); err != nil {
+		return nil, err
+	}
+
 	var inner LogStore
 	var err error
 
@@ -345,10 +349,43 @@ func NewLogStore(ctx context.Context, config *Config, logger schemas.Logger) (Lo
 			_ = inner.Close(ctx)
 			return nil, fmt.Errorf("failed to ping object store: %w", err)
 		}
+		peers, peerErr := newPeerObjectTargets(ctx, config.ObjectStoragePeers, logger)
+		if peerErr != nil {
+			_ = objStore.Close()
+			_ = inner.Close(ctx)
+			return nil, peerErr
+		}
 		hybrid := newHybridLogStore(inner, objStore, config.ObjectStorage.GetPrefix(), logger, config.ObjectStorageExcludeFields, config.ObjectStorageExcludeRequestTypes)
+		hybrid.id = config.ObjectStorage.ID
 		hybrid.setObjectFormat(config.ObjectStorage.ResolvedFormat(), config.ObjectStorage.ResolvedCompression())
 		hybrid.singleFormat = config.ObjectStorage.Type == objectstore.StoreTypeGCS // gcs rejects parquet, so no object is ever in the other format
+		hybrid.peers = peers
 		return hybrid, nil
 	}
 	return inner, nil
+}
+
+// newPeerObjectTargets opens the peer stores. A peer that fails its ping is still kept: its rows read as
+// missing payloads until it is reachable, rather than keeping this node from starting.
+func newPeerObjectTargets(ctx context.Context, configs []*objectstore.Config, logger schemas.Logger) (map[string]*objectTarget, error) {
+	if len(configs) == 0 {
+		return nil, nil
+	}
+	peers := make(map[string]*objectTarget, len(configs))
+	for _, cfg := range configs {
+		objStore, err := objectstore.NewObjectStore(ctx, cfg, logger)
+		if err != nil {
+			for _, p := range peers {
+				_ = p.objects.Close()
+			}
+			return nil, fmt.Errorf("failed to create peer object store %q: %w", cfg.ID, err)
+		}
+		if err := objStore.Ping(ctx); err != nil {
+			logger.Warn("objectstore: peer object store %q is not reachable yet: %v", cfg.ID, err)
+		}
+		t := &objectTarget{id: cfg.ID, objects: objStore, prefix: cfg.GetPrefix(), singleFormat: cfg.Type == objectstore.StoreTypeGCS}
+		t.setObjectFormat(cfg.ResolvedFormat(), cfg.ResolvedCompression())
+		peers[cfg.ID] = t
+	}
+	return peers, nil
 }
