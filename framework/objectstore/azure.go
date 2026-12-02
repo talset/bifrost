@@ -100,7 +100,7 @@ func (a *AzureObjectStore) PutWithOptions(ctx context.Context, key string, data 
 			// Metadata avoids index-tag permissions and character restrictions.
 			// HTTP header values must be ASCII, even for Unicode log metadata.
 			encoded := url.QueryEscape(value)
-			metadata[key] = &encoded
+			metadata[azureMetadataName(key)] = &encoded
 		}
 	}
 	_, err := a.client.UploadBuffer(ctx, a.container, key, body, &azblob.UploadBufferOptions{
@@ -200,4 +200,23 @@ func (a *AzureObjectStore) Ping(ctx context.Context) error {
 // Close is a no-op; the Azure SDK client has no resources requiring closure.
 func (a *AzureObjectStore) Close() error {
 	return nil
+}
+
+// azureMetadataName turns a tag key into a valid Azure metadata name (a C# identifier).
+func azureMetadataName(key string) string {
+	var b strings.Builder
+	for i, r := range key {
+		switch {
+		case r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z'):
+			b.WriteRune(r)
+		case r >= '0' && r <= '9':
+			if i == 0 {
+				b.WriteByte('_')
+			}
+			b.WriteRune(r)
+		default:
+			b.WriteByte('_')
+		}
+	}
+	return b.String()
 }
