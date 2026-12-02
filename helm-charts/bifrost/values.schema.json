@@ -805,6 +805,23 @@
               "description": "When content logging is disabled, offload the full content to object storage as hidden instead of dropping it. Hidden content is never served back through the API/UI — the database row stays metadata-only and is only readable with direct access to the storage bucket. Requires object storage to be configured on the logs store.",
               "default": false
             },
+            "objectStorageTags": {
+              "type": "object",
+              "description": "Tags on log objects in object storage, per log table (logs, mcp_logs, agent_logs, relay_logs). A table left out keeps its default tags; an empty list writes no tags. Each tag is {key, field} or {key, value}; values accept env.VAR_NAME. At most 10 per table. Maps to client.object_storage_tags.",
+              "additionalProperties": {
+                "type": "array",
+                "maxItems": 10,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": { "type": "string" },
+                    "field": { "type": "string" },
+                    "value": { "type": "string" }
+                  },
+                  "required": ["key"]
+                }
+              }
+            },
             "allowPerRequestContentStorageOverride": {
               "type": "boolean",
               "description": "Allow individual requests to override content storage via the x-bf-disable-content-logging header or context key, and to opt in to raw-byte persistence in logs via x-bf-store-raw-request-response. When false (default), the global disable_content_logging setting is authoritative and per-request storage overrides are ignored. Does not control sending raw bytes back to callers.",

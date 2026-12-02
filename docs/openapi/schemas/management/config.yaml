@@ -31,6 +31,8 @@ ClientConfig:
     disable_content_logging:
       type: boolean
       description: Whether content logging is disabled
+    object_storage_tags:
+      $ref: '#/ObjectStorageTags'
     allow_per_request_content_storage_override:
       type: boolean
       default: false
@@ -771,10 +773,84 @@ GetConfigResponse:
       type: boolean
     is_logs_connected:
       type: boolean
+    is_object_storage_connected:
+      type: boolean
+      description: Whether the logs store offloads payloads to object storage.
+    object_storage_tag_catalog:
+      type: object
+      description: Per log table, the fields an object storage tag can read and the default tags.
+      additionalProperties:
+        type: object
+        properties:
+          fields:
+            type: array
+            items:
+              type: object
+              properties:
+                name:
+                  type: string
+                enterprise:
+                  type: boolean
+                  description: The field is only populated on Bifrost Enterprise.
+          defaults:
+            type: array
+            items:
+              $ref: '#/ObjectStorageTagSpec'
     proxy_config:
       $ref: '#/ProxyConfig'
     restart_required:
       $ref: '#/RestartRequiredConfig'
+
+ObjectStorageTagSpec:
+  type: object
+  description: One tag on a stored log object. Set exactly one of field or value.
+  required: [key]
+  properties:
+    key:
+      type: string
+      maxLength: 128
+      description: 'Tag key: letters, digits, spaces and + - = . _ : / @. Must not start with aws:.'
+    field:
+      type: string
+      description: "Log field the tag value is read from, such as provider, model or virtual_key_name. See object_storage_tag_catalog for each table's fields."
+    value:
+      description: 'Static tag value: a literal, or "env.MY_VAR" to read it from the environment of each node. Vault references are not supported.'
+      anyOf:
+      - type: string
+      - type: object
+        properties:
+          value:
+            type: string
+          ref:
+            type: string
+          type:
+            type: string
+
+ObjectStorageTags:
+  type: object
+  description: 'Tags written on log objects in object storage, per log table. A table left out keeps its default tags; an empty list writes no tags. At most 10 tags per table. S3 stores them as object tags, Azure and GCS as metadata.'
+  properties:
+    logs:
+      type: array
+      maxItems: 10
+      items:
+        $ref: '#/ObjectStorageTagSpec'
+    mcp_logs:
+      type: array
+      maxItems: 10
+      items:
+        $ref: '#/ObjectStorageTagSpec'
+    agent_logs:
+      type: array
+      maxItems: 10
+      items:
+        $ref: '#/ObjectStorageTagSpec'
+    relay_logs:
+      type: array
+      maxItems: 10
+      items:
+        $ref: '#/ObjectStorageTagSpec'
+  additionalProperties: false
 
 UpdateConfigRequest:
   type: object
