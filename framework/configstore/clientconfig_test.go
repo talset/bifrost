@@ -1,11 +1,13 @@
 package configstore
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/maximhq/bifrost/framework/configstore/tables"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -257,4 +259,69 @@ func TestGenerateClientConfigHashCoversEntityAccessProfileMode(t *testing.T) {
 	unset := hash("")
 	require.Equal(t, unset, hash(tables.EntityAccessProfileModeUnion), "union is the default and hashes as unset")
 	require.NotEqual(t, unset, hash(tables.EntityAccessProfileModeIntersect), "intersect is a change")
+}
+
+func TestUpdateClientConfig_ObjectStorageTagsRoundTrip(t *testing.T) {
+	t.Setenv("BIFROST_TEST_TAG_ENV", "prod")
+	store := setupRDBTestStore(t)
+	ctx := context.Background()
+
+	var tags tables.ObjectStorageTags
+	require.NoError(t, json.Unmarshal([]byte(`{
+		"logs": [{"key": "provider", "field": "provider"}, {"key": "env", "value": "env.BIFROST_TEST_TAG_ENV"}],
+		"mcp_logs": []
+	}`), &tags))
+	require.NoError(t, store.UpdateClientConfig(ctx, &ClientConfig{ObjectStorageTags: tags}))
+
+	got, err := store.GetClientConfig(ctx)
+	require.NoError(t, err)
+	require.Len(t, got.ObjectStorageTags["logs"], 2)
+	assert.Equal(t, "provider", got.ObjectStorageTags["logs"][0].Field)
+	env := got.ObjectStorageTags["logs"][1].Value
+	require.NotNil(t, env)
+	assert.True(t, env.IsFromEnv())
+	assert.Equal(t, "env.BIFROST_TEST_TAG_ENV", env.GetRawRef())
+	assert.Equal(t, "prod", env.GetValue())
+	mcp, ok := got.ObjectStorageTags["mcp_logs"]
+	assert.True(t, ok, "an empty table must survive the round trip, it means no tags")
+	assert.Empty(t, mcp)
+}
+
+func TestUpdateClientConfig_ObjectStorageTagsUnsetStaysNil(t *testing.T) {
+	store := setupRDBTestStore(t)
+	ctx := context.Background()
+	require.NoError(t, store.UpdateClientConfig(ctx, &ClientConfig{}))
+	got, err := store.GetClientConfig(ctx)
+	require.NoError(t, err)
+	assert.Nil(t, got.ObjectStorageTags)
+}
+
+func TestClientConfigRedacted_MasksEnvTagValues(t *testing.T) {
+	t.Setenv("BIFROST_TEST_TAG_ENV", "prod")
+	cfg := ClientConfig{ObjectStorageTags: tables.ObjectStorageTags{"logs": {
+		{Key: "env", Value: schemas.NewSecretVar("env.BIFROST_TEST_TAG_ENV")},
+		{Key: "team", Value: schemas.NewSecretVar("platform")},
+	}}}
+	out := cfg.Redacted()
+	assert.NotEqual(t, "prod", out.ObjectStorageTags["logs"][0].Value.GetValue())
+	assert.Equal(t, "env.BIFROST_TEST_TAG_ENV", out.ObjectStorageTags["logs"][0].Value.GetRawRef())
+	assert.Equal(t, "platform", out.ObjectStorageTags["logs"][1].Value.GetValue())
+	assert.Equal(t, "prod", cfg.ObjectStorageTags["logs"][0].Value.GetValue(), "redaction must not touch the original")
+}
+
+func TestClientConfigHash_ObjectStorageTags(t *testing.T) {
+	base, err := (&ClientConfig{}).GenerateClientConfigHash()
+	require.NoError(t, err)
+
+	t.Setenv("BIFROST_TEST_TAG_ENV", "prod")
+	withEnv := &ClientConfig{ObjectStorageTags: tables.ObjectStorageTags{"logs": {{Key: "env", Value: schemas.NewSecretVar("env.BIFROST_TEST_TAG_ENV")}}}}
+	h1, err := withEnv.GenerateClientConfigHash()
+	require.NoError(t, err)
+	assert.NotEqual(t, base, h1)
+
+	t.Setenv("BIFROST_TEST_TAG_ENV", "staging")
+	withEnv2 := &ClientConfig{ObjectStorageTags: tables.ObjectStorageTags{"logs": {{Key: "env", Value: schemas.NewSecretVar("env.BIFROST_TEST_TAG_ENV")}}}}
+	h2, err := withEnv2.GenerateClientConfigHash()
+	require.NoError(t, err)
+	assert.Equal(t, h1, h2, "the hash follows the env ref, not its value")
 }
